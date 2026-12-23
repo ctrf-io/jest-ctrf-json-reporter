@@ -143,6 +143,10 @@ The test object in the report includes the following [CTRF properties](https://c
 | `filepath`  | String           | Optional | The file path where the test is located in the project.                             |
 | `retries`   | Number           | Optional | The number of retries attempted for the test.                                       |
 | `flaky`     | Boolean          | Optional | Indicates whether the test result is flaky.                                         |
+| `threadId`  | String           | Optional | The Jest worker that ran the test, such as `worker-1`.                              |
+
+`threadId` needs `testEnvironment: "jest-ctrf-json-reporter/environment"` in your Jest
+config. When the `shardId` option is set, it comes first (`2-of-4/worker-1`).
 
 ## Extra
 

@@ -134,6 +134,21 @@ export function integrationContext(root, diagnostics) {
 			const bytes = readFileSync(path.join(outputDir, "ctrf-report.json"));
 			const evidence = JSON.parse(readFileSync(env.CTRF_NATIVE_OUTPUT));
 			const native = evidence.files;
+			if (native.length) {
+				const workers = readFileSync(
+					`${env.CTRF_NATIVE_OUTPUT}.workers`,
+					"utf8",
+				)
+					.trim()
+					.split("\n")
+					.map(JSON.parse);
+				for (const file of native) {
+					file.worker = workers.find(
+						(entry) => entry.file === file.testFilePath,
+					)?.worker;
+					assert.ok(file.worker, "Missing native worker evidence");
+				}
+			}
 			if (scenario.workers) {
 				const pids = readFileSync(`${env.CTRF_NATIVE_OUTPUT}.processes`, "utf8")
 					.trim()

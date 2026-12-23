@@ -48,6 +48,16 @@ export function currentMetadataChannels(): string[] {
 	}
 }
 
+/** A test file's metadata by test key, and the Jest worker that ran the file. */
+export class FileMetadata extends Map<string, TestMetadata> {
+	workerId?: string;
+}
+
+interface Handoff {
+	records: [string, TestMetadata][];
+	workerId?: string;
+}
+
 // A channel lasts for the reporter lifetime so reused watch workers keep it.
 export class MetadataTransport {
 	private readonly channel = randomUUID();
@@ -57,15 +67,16 @@ export class MetadataTransport {
 		active.channels.add(this.channel);
 		process.env[CHANNEL] = encodedChannels();
 	}
-	consume(file: string, project: string): Map<string, TestMetadata> {
+	consume(file: string, project: string): FileMetadata {
 		const source = filename(this.channel, file, project);
-		if (!existsSync(source)) return new Map();
-		const records = JSON.parse(readFileSync(source, "utf8")) as [
-			string,
-			TestMetadata,
-		][];
+		if (!existsSync(source)) return new FileMetadata();
+		const { records, workerId } = JSON.parse(
+			readFileSync(source, "utf8"),
+		) as Handoff;
 		rmSync(source);
-		return new Map(records);
+		const metadata = new FileMetadata(records);
+		metadata.workerId = workerId;
+		return metadata;
 	}
 	finish(): void {
 		rmSync(directory(this.channel), { recursive: true, force: true });
@@ -84,9 +95,11 @@ export function publishMetadata(
 	file: string,
 	project: string,
 	records: [string, TestMetadata][],
+	workerId?: string,
 ): void {
 	if (channels.length === 0) return;
-	const serialized = JSON.stringify(records);
+	const handoff: Handoff = { records, workerId };
+	const serialized = JSON.stringify(handoff);
 	for (const channel of channels) {
 		mkdirSync(directory(channel), { recursive: true, mode: 0o700 });
 		writeFileSync(filename(channel, file, project), serialized, {

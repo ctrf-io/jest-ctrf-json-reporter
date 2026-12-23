@@ -6,6 +6,28 @@ import { configuredOptions, expectedReport } from "../expected.mjs";
 const require = createRequire(import.meta.url);
 const Reporter = require("../../../../dist/index.cjs");
 const { storeTestMetadata, clearAllMetadata } = Reporter;
+const Environment = require("../../../../dist/environment.cjs").default;
+// The test environment is what tells the reporter which worker ran a file.
+function runEnvironment(testPath, worker) {
+	const original = process.env.JEST_WORKER_ID;
+	process.env.JEST_WORKER_ID = worker;
+	try {
+		const environment = new Environment(
+			{
+				globalConfig: {},
+				projectConfig: {
+					rootDir: path.dirname(testPath),
+					testEnvironmentOptions: {},
+				},
+			},
+			{ testPath },
+		);
+		environment.handleTestEvent({ name: "run_finish" }, {});
+	} finally {
+		if (original === undefined) delete process.env.JEST_WORKER_ID;
+		else process.env.JEST_WORKER_ID = original;
+	}
+}
 export function unitContext() {
 	const directory = mkdtempSync(path.join(tmpdir(), "ctrf-jest-unit-"));
 	const samples = [];
@@ -45,11 +67,13 @@ export function unitContext() {
 				testResults: assertions,
 			},
 		];
+		const nativeInWorker = [{ ...native[0], worker: "2" }];
 		for (const [name, options, files] of [
 			["full", configuredOptions, native],
 			["repeated", configuredOptions, native],
 			["minimal", { minimal: true }, native],
 			["defaults", {}, native],
+			["worker", configuredOptions, nativeInWorker],
 			["empty-run-id", { runId: "" }, native],
 			["custom-type", { testType: "component" }, native],
 			["empty-run", {}, []],
@@ -84,6 +108,7 @@ export function unitContext() {
 			);
 			reporter.onRunStart();
 			for (const file of files) {
+				if (file.worker) runEnvironment(file.testFilePath, file.worker);
 				storeTestMetadata(
 					JSON.stringify([file.testFilePath, "", "suite pass"]),
 					{

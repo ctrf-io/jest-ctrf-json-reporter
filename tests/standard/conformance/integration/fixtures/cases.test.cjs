@@ -1,3 +1,4 @@
+require("./worker-evidence.cjs")(__filename);
 const { extra } = require("jest-ctrf-json-reporter/runtime");
 const mode = process.env.CTRF_FIXTURE_MODE;
 if (mode === "all-skipped") {

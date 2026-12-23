@@ -284,8 +284,8 @@
 			"reason": "The Jest reporter does not emit this optional property"
 		},
 		"results.tests[].threadId": {
-			"supported": false,
-			"reason": "The Jest reporter does not emit this optional property"
+			"supported": true,
+			"reason": "Emitted by the Jest reporter or runtime API"
 		},
 		"results.tests[].browser": {
 			"supported": false,
@@ -736,8 +736,8 @@
 			"reason": "The reporter does not yet emit this optional CTRF 0.3.0 property."
 		},
 		"results.tests[].retryAttempts[].threadId": {
-			"supported": false,
-			"reason": "The reporter does not yet emit this optional CTRF 0.3.0 property."
+			"supported": true,
+			"reason": "Emitted by the Jest reporter or runtime API"
 		},
 		"results.errors": {
 			"supported": false,
@@ -854,8 +854,8 @@
 			"reason": "The reporter does not implement the optional diagnostic or CTRF derivation capability required for this scenario."
 		},
 		"thread-ids-belong-to-attempt": {
-			"supported": false,
-			"reason": "The reporter does not implement the optional diagnostic or CTRF derivation capability required for this scenario."
+			"supported": true,
+			"reason": "Supported by native results and repeated/coordinated emissions"
 		},
 		"global-error-merge-preserves-inputs": {
 			"supported": false,
