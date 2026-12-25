@@ -1,5 +1,12 @@
 import path from "node:path";
 
+// A worker is named by its Jest worker id, after the shard label when there is one.
+const thread = (file, options) =>
+	file.worker === undefined
+		? {}
+		: {
+				threadId: `${options.shardId ? `${options.shardId}/` : ""}worker-${file.worker}`,
+			};
 // Native assertion data is captured independently of the CTRF reporter.
 export function expectedReport(native, options = {}) {
 	const tests = native.flatMap((file) =>
@@ -22,6 +29,14 @@ export function expectedReport(native, options = {}) {
 				filePath: file.testFilePath,
 				type: options.testType ?? "unit",
 				suite: [path.basename(file.testFilePath), ...test.ancestorTitles],
+				...thread(file, options),
+				...((test.invocations ?? 1) > 1
+					? {
+							retryAttempts: Array.from({ length: test.invocations - 1 }, () =>
+								thread(file, options),
+							),
+						}
+					: {}),
 				retries: (test.invocations ?? 1) - 1,
 				flaky: status === "passed" && (test.invocations ?? 1) > 1,
 				// Jest exposes retry reasons but no individual retry duration.

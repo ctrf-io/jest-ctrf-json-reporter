@@ -127,6 +127,8 @@ export function createCtrfJestEnvironment<T extends typeof JestEnvironment>(
 		private projectScope: string;
 		private transportProject: string;
 		private metadataChannels = currentMetadataChannels();
+		// Jest numbers its workers from 1, and uses 1 when it runs in band.
+		private workerId = process.env.JEST_WORKER_ID;
 		private config: CtrfJestConfig;
 		private runContext: RunContext = {
 			executables: [],
@@ -450,6 +452,7 @@ export function createCtrfJestEnvironment<T extends typeof JestEnvironment>(
 				this.sourceTestPath,
 				this.transportProject,
 				records,
+				this.workerId,
 			);
 		}
 	};

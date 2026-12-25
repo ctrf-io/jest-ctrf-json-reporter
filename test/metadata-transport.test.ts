@@ -57,6 +57,14 @@ describe("worker metadata handoff", () => {
 		});
 		expect(transport.consume("/file", "project").size).toBe(0);
 	});
+	it("hands off the worker of a file, even without test metadata", () => {
+		const channels = currentMetadataChannels();
+		publishMetadata(channels, "/file", "project", [], "3");
+		const metadata = transport.consume("/file", "project");
+		expect(metadata.size).toBe(0);
+		expect(metadata.workerId).toBe("3");
+		expect(transport.consume("/file", "project").workerId).toBeUndefined();
+	});
 	it("isolates identical test names across files and projects", () => {
 		for (const [file, project] of [
 			["/a", "one"],

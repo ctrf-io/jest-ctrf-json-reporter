@@ -191,6 +191,7 @@ class GenerateCtrfReport implements Reporter {
 			testResult.testFilePath,
 			transportProject,
 		);
+		const threadId = this.threadIdFor(transported.workerId);
 		testResult.testResults.forEach((testCaseResult) => {
 			// Look up any runtime metadata stored by the environment
 			const key = JSON.stringify([
@@ -227,8 +228,13 @@ class GenerateCtrfReport implements Reporter {
 				test.filePath = testResult.testFilePath;
 				const retries = (testCaseResult.invocations ?? 1) - 1;
 				test.retries = retries;
+				test.threadId = threadId;
 				if (retries > 0) {
-					test.retryAttempts = this.buildRetryAttempts(testCaseResult, retries);
+					test.retryAttempts = this.buildRetryAttempts(
+						testCaseResult,
+						retries,
+						threadId,
+					);
 				}
 				test.flaky = testCaseResult.status === "passed" && retries > 0;
 				test.suite = this.buildSuitePath(testResult, testCaseResult);
@@ -361,9 +367,22 @@ class GenerateCtrfReport implements Reporter {
 		return suiteParts;
 	}
 
+	/**
+	 * CTRF threadId for the tests of a file, such as `worker-1`. The worker is
+	 * only known when the file runs in the CTRF test environment. When this report
+	 * labels a shard, the label comes first (`2-of-4/worker-1`), so threads stay
+	 * distinct when shard reports are merged.
+	 */
+	private threadIdFor(workerId: string | undefined): string | undefined {
+		if (workerId === undefined) return undefined;
+		const shardId = this.ctrfEnvironment.shardId;
+		return shardId ? `${shardId}/worker-${workerId}` : `worker-${workerId}`;
+	}
+
 	private buildRetryAttempts(
 		testResult: AssertionResult,
 		retries: number,
+		threadId: string | undefined,
 	): RetryAttempt[] {
 		return Array.from({ length: retries }, (_, index) => {
 			const retryAttempt: RetryAttempt = {
@@ -374,6 +393,10 @@ class GenerateCtrfReport implements Reporter {
 			const retryReason = testResult.retryReasons?.[index];
 			if (retryReason !== undefined) {
 				retryAttempt.message = retryReason;
+			}
+			// Jest retries a test in the worker that is running its file.
+			if (threadId !== undefined) {
+				retryAttempt.threadId = threadId;
 			}
 			return retryAttempt;
 		});

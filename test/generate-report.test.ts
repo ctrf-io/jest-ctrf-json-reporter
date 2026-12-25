@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import GenerateCtrfReport from "../src/generate-report";
+import {
+	currentMetadataChannels,
+	publishMetadata,
+} from "../src/metadata-transport";
 import type { TestResult, Status } from "@jest/test-result";
-import type { ReporterContext } from "@jest/reporters";
+import type { ReporterContext, Test } from "@jest/reporters";
 import type { Config } from "@jest/types";
 import { CURRENT_SPEC_VERSION, validateStrict } from "ctrf";
 
@@ -373,6 +377,64 @@ describe("GenerateDetailedCtrfReport", () => {
 		expect(updatedTestResult.trace).toBe(
 			"at Object.<anonymous> (/jest-ctrf-json-reporter/test/generate-report.test.ts:133:41)\nat Promise.then.completed (/jest-ctrf-json-reporter/node_modules/jest-circus/build/utils.js:298:28)\n",
 		);
+	});
+});
+
+describe("threadId", () => {
+	const testFilePath = "/path/to/thread.test.ts";
+	const report = (options: Record<string, unknown>, workerId?: string) => {
+		const reporter = new GenerateCtrfReport(
+			{} as Config.GlobalConfig,
+			options,
+			{} as ReporterContext,
+		);
+		reporter.onRunStart();
+		try {
+			publishMetadata(
+				currentMetadataChannels(),
+				testFilePath,
+				"",
+				[],
+				workerId,
+			);
+			reporter.onTestResult(
+				{} as Test,
+				{
+					testFilePath,
+					testResults: [
+						{
+							status: "passed" as Status,
+							fullName: "retried",
+							ancestorTitles: [],
+							duration: 1,
+							invocations: 2,
+						},
+					],
+				} as unknown as TestResult,
+			);
+		} finally {
+			(
+				reporter as unknown as { metadataTransport: { finish(): void } }
+			).metadataTransport.finish();
+		}
+		const [test] = reporter.ctrfReport.results.tests;
+		return [test.threadId, test.retryAttempts?.[0].threadId];
+	};
+
+	it("names the worker on the result and its retry attempts", () => {
+		expect(report({}, "2")).toEqual(["worker-2", "worker-2"]);
+	});
+
+	it("puts the shard label first", () => {
+		expect(report({ shardId: "2-of-4" }, "2")).toEqual([
+			"2-of-4/worker-2",
+			"2-of-4/worker-2",
+		]);
+	});
+
+	it("is omitted when the worker is unknown or the report is minimal", () => {
+		expect(report({})).toEqual([undefined, undefined]);
+		expect(report({ minimal: true }, "2")).toEqual([undefined, undefined]);
 	});
 });
 

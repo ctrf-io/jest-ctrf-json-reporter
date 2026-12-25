@@ -34,7 +34,7 @@ for (const extension of ["cjs", "js"]) {
 						path.join(dir, `${file}.test.cjs`),
 						`
 const {extra} = require(${JSON.stringify(path.join(root, "dist/runtime.cjs"))});
-require('node:fs').writeFileSync(require('node:path').join(${JSON.stringify(evidence)}, PROJECT + '-${file}.json'), JSON.stringify({pid:process.pid}));
+require('node:fs').writeFileSync(require('node:path').join(${JSON.stringify(evidence)}, PROJECT + '-${file}.json'), JSON.stringify({pid:process.pid,worker:process.env.JEST_WORKER_ID}));
 extra({outside:true});
 describe('hooks', () => {
  beforeEach(() => extra({hook:{before:true}, list:['before'], owner:'before'}));
@@ -93,11 +93,31 @@ test.todo('todo');
 				);
 				validateStrict(report);
 				assert.equal(report.results.tests.length, 36);
-				const pids = new Set(
-					readdirSync(evidence).map(
-						(file) =>
-							JSON.parse(readFileSync(path.join(evidence, file), "utf8")).pid,
-					),
+				const observed = new Map(
+					readdirSync(evidence).map((file) => [
+						path.basename(file, ".json"),
+						JSON.parse(readFileSync(path.join(evidence, file), "utf8")),
+					]),
+				);
+				const pids = new Set([...observed.values()].map(({ pid }) => pid));
+				// Results of a file are contiguous, and "hooks same" names its project.
+				for (let index = 0; index < report.results.tests.length; index += 6) {
+					const results = report.results.tests.slice(index, index + 6);
+					const { project, file } = results.find(
+						({ name }) => name === "hooks same",
+					).extra;
+					const threadId = `worker-${observed.get(`${project}-${file}`).worker}`;
+					for (const result of results) {
+						assert.equal(result.threadId, threadId, result.name);
+						assert.deepEqual(
+							(result.retryAttempts ?? []).map((attempt) => attempt.threadId),
+							result.name === "retry" ? [threadId] : [],
+						);
+					}
+				}
+				assert.equal(
+					new Set(report.results.tests.map(({ threadId }) => threadId)).size,
+					workers ? 2 : 1,
 				);
 				if (workers) {
 					assert.ok(pids.size >= 2, "two distinct workers required");
