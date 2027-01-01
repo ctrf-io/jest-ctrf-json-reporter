@@ -82,7 +82,7 @@
 		"@types/jest": "30.0.0",
 		"@types/node": "26.6.12",
 		"@typescript/native": "npm:typescript@7.0.2",
-		"ajv": "8.20.0",
+		"ajv": "8.21.0",
 		"ajv-formats": "3.0.1",
 		"jest": "30.5.2",
 		"ts-jest": "29.4.15",
